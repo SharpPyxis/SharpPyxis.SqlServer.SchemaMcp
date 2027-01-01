@@ -12,7 +12,8 @@ using ModelContextProtocol.Server;
 namespace SharpPyxis.SqlServer.SchemaMcp;
 
 /// <summary>
-/// Read-only tools with fixed queries, bound to one database at startup. No tool accepts free SQL.
+/// Read-only tools with fixed queries, working on one database at a time: the one chosen during the
+/// conversation, or the only one the server was limited to at startup. No tool accepts free SQL.
 /// Object names are schema-qualified: the database is the scope, and the rights granted to the
 /// login are what narrows it.
 /// </summary>
@@ -22,6 +23,14 @@ internal sealed partial class SchemaTools(SchemaSettings settings, ConnectionSto
     // model ask instead of picking. A reference assignment is atomic, which is all the concurrency
     // this needs.
     private ActiveConnection? _active = OpenByDefault(settings, store);
+
+    // An agent that cannot verify an assumption on the data is tempted to ask for more than the rights
+    // of this server. The loop that answers it is the one the server already serves.
+    private const string NoDataNote =
+        "This server reads no data: to check an assumption on the data, give the user a query to run.";
+
+    /// <summary>The warning when the login in use can certainly read the data; null otherwise.</summary>
+    public string? ReadAccessWarning => _active?.ReadAccessWarning;
 
     // The object types the server exposes, as sys.objects spells them. The CLR ones follow their T-SQL
     // counterparts, then the aggregate, which exists in CLR only.
@@ -85,9 +94,12 @@ internal sealed partial class SchemaTools(SchemaSettings settings, ConnectionSto
     /// </summary>
     public IEnumerable<McpServerTool> CreateTools()
     {
+        // Limited to one target, the server offers no choice, and server_info has no command to give.
         List<McpServerTool> tools =
         [
-            CreateTool(nameof(UseConnection)), CreateTool(nameof(ServerInfo)),
+            .. settings.Target is null
+                ? [CreateTool(nameof(UseConnection)), CreateTool(nameof(ServerInfo))]
+                : (McpServerTool[])[CreateTool(nameof(TargetInfo))],
             CreateTool(nameof(ListObjects)), CreateTool(nameof(DescribeObject)), CreateTool(nameof(ScriptObject)),
             CreateTool(nameof(FindReferences)),
             CreateTool(nameof(SearchModules)), CreateTool(nameof(FindColumns)),
@@ -108,9 +120,13 @@ internal sealed partial class SchemaTools(SchemaSettings settings, ConnectionSto
 
         // A description is fixed when the tool is built, so it cannot name a target that changes.
         // What names the target is every result, which is also what makes a wrong one visible.
+        //
+        // Limited to one target, the description names that one, and nothing of the other connections.
         return McpServerTool.Create(method, this, new McpServerToolCreateOptions
         {
-            Description = $"{description} Connections available: {DescribeConnections()}.",
+            Description = settings.Target is { } target
+                ? $"{description} Target: {target.Describe()}. {NoDataNote}"
+                : $"{description} Connections available: {DescribeConnections()}.",
         });
     }
 
@@ -128,6 +144,11 @@ internal sealed partial class SchemaTools(SchemaSettings settings, ConnectionSto
     // One connection needs no choosing; several do, and none is the state that makes the model ask.
     private static ActiveConnection? OpenByDefault(SchemaSettings settings, ConnectionStore store)
     {
+        // The client may share this process between conversations, and only the first one would read
+        // notes given once: the descriptions carry what an agent needs of them.
+        if (settings.Target is { Database: { } target } limited)
+            return new ActiveConnection(limited, target, Announces: false);
+
         var connections = settings.EnvironmentConnection is { } declared
             ? (IReadOnlyList<ConnectionEntry>)[declared]
             : store.Load();
@@ -238,9 +259,6 @@ internal sealed partial class SchemaTools(SchemaSettings settings, ConnectionSto
             : $"none; a file at {settings.ConventionsPath}, or at DDL_CONVENTIONS_PATH, would be offered by "
               + "read_conventions from the next start of the server";
 
-        var version = typeof(SchemaTools).Assembly
-            .GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "unknown";
-
         var connections = settings.EnvironmentConnection is not null
             ? "declared by the CONNECTION_STRING environment variable; the file and the commands below do not apply"
             : $"stored in {settings.ConfigPath}, encrypted for the current Windows account";
@@ -249,7 +267,7 @@ internal sealed partial class SchemaTools(SchemaSettings settings, ConnectionSto
         // passing it stays the user's gesture: no tool writes the file.
         return $"""
             Executable: {Environment.ProcessPath}
-            Version: {version}
+            Version: {Version}
             Connections: {connections}
             Rows returned by a listing, at most: {settings.MaxResults} (DDL_MAX_RESULTS)
             Selected connection: {selected}
@@ -262,6 +280,25 @@ internal sealed partial class SchemaTools(SchemaSettings settings, ConnectionSto
             the tool descriptions is read when the client starts the server.
             """.Replace("\r\n", "\n");
     }
+
+    /// <summary>
+    /// What server_info tells when the server is limited to one target: nothing of the machine it runs
+    /// on, since the person in the conversation may not be the one who installed it.
+    /// </summary>
+    [McpServerTool(Name = "server_info", ReadOnly = true, Idempotent = true)]
+    [Description("Tells which SQL Server database this schema server reads, its version, and whether its login "
+               + "could read the data. Call it when the user asks what this server is connected to. It serves this "
+               + "database only: another one is another server to declare, by whoever installed this one.")]
+    public string TargetInfo() => $"""
+        Version: {Version}
+        Target: {_active!.Describe()}
+        Rights: {ReadAccessWarning ?? "nothing shows that the login can read the data of the database."}
+        Rows returned by a listing, at most: {settings.MaxResults}
+        Conventions of the team: {(File.Exists(settings.ConventionsPath) ? "offered by read_conventions" : "none")}
+        """.Replace("\r\n", "\n");
+
+    private static string Version => typeof(SchemaTools).Assembly
+        .GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "unknown";
 
     // A conventions file is written by people, and read whole by the model: past this length it is cut
     // rather than allowed to fill the conversation, like any other answer of this server.
@@ -1608,7 +1645,7 @@ internal sealed partial class SchemaTools(SchemaSettings settings, ConnectionSto
     private sealed record ModuleText(string Schema, string Name, string Type, string Definition);
 
     /// <summary>The connection in use, and the database chosen on it.</summary>
-    private sealed record ActiveConnection(ConnectionEntry Entry, string Database)
+    private sealed record ActiveConnection(ConnectionEntry Entry, string Database, bool Announces = true)
     {
         // Checked on first use rather than on selection, so that a connection chosen at startup never
         // holds the handshake on a round trip to the server.
@@ -1617,11 +1654,6 @@ internal sealed partial class SchemaTools(SchemaSettings settings, ConnectionSto
         private Lazy<string?>? _descriptions;
 
         private int _announced;
-
-        // An agent that cannot verify an assumption on the data is tempted to ask for more than the
-        // rights of this server. The loop that answers it is the one the server already serves.
-        private const string NoDataNote =
-            "This server reads no data: to check an assumption on the data, give the user a query to run.";
 
         public string ConnectionString => Entry.BuildConnectionString(Database);
 
@@ -1682,7 +1714,7 @@ internal sealed partial class SchemaTools(SchemaSettings settings, ConnectionSto
         public string Stamp(string body)
         {
             var heading = new StringBuilder($"[{Describe()}]");
-            if (Interlocked.Exchange(ref _announced, 1) == 0)
+            if (Announces && Interlocked.Exchange(ref _announced, 1) == 0)
             {
                 if (ReadAccessWarning is { } warning)
                     heading.Append('\n').Append(warning);

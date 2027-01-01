@@ -507,6 +507,28 @@ The first command records a connection in this file. The second one is the comma
 declares. The MCP server then offers every connection of this file, and you can go from one to another
 during a conversation.
 
+### Limiting the MCP server to one connection
+
+The option `--connection` limits the MCP server to a single connection, designated by its label:
+
+```text
+schema-mcp serve --connection "North sales"
+```
+
+Without this option, the agent works on the connection you ask for, and changes when you ask it to.
+This suits a workstation, where you work on several databases. With the option, the tool
+`use_connection` does not exist, and the agent is not told of the other connections. This suits an MCP
+server that several people reach through a gateway: one MCP server is declared for each database, and
+the gateway decides who reaches which.
+
+The connection must name its database. If it names an instance only, if the label is unknown, or if two
+connections share it, the MCP server refuses to start and writes the reason to its error output. The
+number shown by `configure list` also works, for a connection without a label.
+
+The option prevents a wrong target. What protects the other databases is the login: give each
+connection a login that has access to its database only. On a workstation, whoever can change the
+declaration can also remove the option.
+
 ### The client
 
 The client is the AI application that starts the MCP server. Each client declares its MCP servers in a
@@ -520,8 +542,8 @@ The declaration comes down to three pieces of information, the same for every cl
   of the server;
 - the command that starts the MCP server: the full path of the executable, for example
   `C:\Tools\SchemaMcp\schema-mcp.exe`;
-- the arguments of this command. They are optional: `serve --config`, followed by a path, gives a file
-  of connections other than the default one.
+- the arguments of this command. They are optional: after `serve`, `--config` gives a file of
+  connections other than the default one, and `--connection` limits the MCP server to one connection.
 
 The simplest way is to ask the agent of your client to write this declaration. Give it these three
 pieces of information, and ask it where its application declares local MCP servers. The agent usually

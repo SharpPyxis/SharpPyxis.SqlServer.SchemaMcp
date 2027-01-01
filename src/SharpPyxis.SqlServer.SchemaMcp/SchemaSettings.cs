@@ -10,6 +10,12 @@ namespace SharpPyxis.SqlServer.SchemaMcp;
 internal sealed record SchemaSettings(
     int MaxResults, string ConfigPath, ConnectionEntry? EnvironmentConnection, string ConventionsPath)
 {
+    /// <summary>
+    /// The one connection <c>--connection</c> limits the server to, which names its database. Null when
+    /// the server offers every connection it knows, and the conversation goes from one to another.
+    /// </summary>
+    public ConnectionEntry? Target { get; init; }
+
     /// <summary>How many rows a listing tool returns at most when nothing else caps it.</summary>
     public const int DefaultMaxResults = 200;
 

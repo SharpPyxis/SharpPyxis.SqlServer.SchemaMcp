@@ -72,8 +72,12 @@ public sealed partial class DemoDatabase : IDisposable
 
     // No conventions file unless a test gives one: the path below never exists.
     internal SchemaTools CreateTools(
-        int maxResults = SchemaSettings.DefaultMaxResults, string? conventionsPath = null, ConnectionEntry? entry = null) =>
-        new(new SchemaSettings(maxResults, UnusedConfigPath, entry ?? Entry, conventionsPath ?? MissingConventionsPath),
+        int maxResults = SchemaSettings.DefaultMaxResults, string? conventionsPath = null, ConnectionEntry? entry = null,
+        ConnectionEntry? target = null) =>
+        new(new SchemaSettings(maxResults, UnusedConfigPath, entry ?? Entry, conventionsPath ?? MissingConventionsPath)
+            {
+                Target = target,
+            },
             new ConnectionStore(UnusedConfigPath));
 
     private static readonly string MissingConventionsPath =

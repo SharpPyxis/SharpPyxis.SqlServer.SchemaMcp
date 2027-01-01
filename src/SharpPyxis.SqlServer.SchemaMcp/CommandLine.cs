@@ -15,11 +15,18 @@ internal sealed record CommandLine
     /// <summary>The file of connections given by <c>--config</c>; null when the option is absent.</summary>
     public string? ConfigPath { get; private init; }
 
+    /// <summary>
+    /// The one connection the server is limited to, by its label or its identifier; null when it offers
+    /// every connection of the file.
+    /// </summary>
+    public string? Connection { get; private init; }
+
     /// <summary>Reads the arguments, or throws <see cref="InvalidOperationException"/> naming the one refused.</summary>
     public static CommandLine Parse(IReadOnlyList<string> args)
     {
         var words = new List<string>();
         string? configPath = null;
+        string? connection = null;
 
         for (var index = 0; index < args.Count; index++)
         {
@@ -31,6 +38,13 @@ internal sealed record CommandLine
                 // The full path is what configure and server_info show: a relative one would name
                 // another file from another folder.
                 configPath = Path.GetFullPath(path);
+            }
+            else if (TakeOption("--connection", args, ref index) is { } target)
+            {
+                if (connection is not null)
+                    throw new InvalidOperationException("--connection is given twice.");
+
+                connection = target.Trim();
             }
             else
                 words.Add(args[index]);
@@ -55,7 +69,14 @@ internal sealed record CommandLine
         if (words.Count > expected)
             throw Unknown(words[expected]);
 
-        return new CommandLine { Verb = verb, Arguments = [.. words.Skip(1)], ConfigPath = configPath };
+        if (verb == "configure" && connection is not null)
+            throw new InvalidOperationException(
+                "--connection limits the server to one connection; configure takes an identifier, as in 'configure test 2'.");
+
+        return new CommandLine
+        {
+            Verb = verb, Arguments = [.. words.Skip(1)], ConfigPath = configPath, Connection = connection,
+        };
     }
 
     // Both '--option value' and '--option=value'. Returns null when the argument is not this option.

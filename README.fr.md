@@ -528,6 +528,28 @@ La première commande enregistre une connexion dans ce fichier. La seconde est l
 déclare. Le serveur MCP propose alors toutes les connexions de ce fichier, et vous pouvez passer de
 l'une à l'autre pendant une conversation.
 
+### Limiter le serveur MCP à une connexion
+
+L'option `--connection` limite le serveur MCP à une seule connexion, désignée par son libellé :
+
+```text
+schema-mcp serve --connection "North sales"
+```
+
+Sans cette option, l'agent travaille sur la connexion que vous demandez, et en change quand vous le lui
+demandez. Cela convient à un poste de travail, où vous travaillez sur plusieurs bases. Avec l'option,
+l'outil `use_connection` n'existe pas, et l'agent n'a pas connaissance des autres connexions. Cela
+convient à un serveur MCP que plusieurs personnes atteignent par une passerelle : un serveur MCP est
+déclaré pour chaque base, et la passerelle décide qui atteint lequel.
+
+La connexion doit nommer sa base. Si elle ne nomme qu'une instance, si le libellé est inconnu, ou si
+deux connexions le partagent, le serveur MCP refuse de démarrer et en écrit la raison sur sa sortie
+d'erreur. Le numéro affiché par `configure list` fonctionne aussi, pour une connexion sans libellé.
+
+L'option évite une erreur de cible. Les autres bases sont protégées par le login : donnez à chaque
+connexion un login qui n'a accès qu'à sa base. Sur un poste de travail, toute personne qui peut modifier
+la déclaration peut aussi en retirer l'option.
+
 ### Le client
 
 Le client est l'application d'IA qui lance le serveur MCP. Chaque client déclare ses serveurs MCP dans
@@ -541,8 +563,8 @@ La déclaration tient en trois informations, les mêmes pour tous les clients :
   outils du serveur ;
 - la commande qui lance le serveur MCP : le chemin complet de l'exécutable, par exemple
   `C:\Tools\SchemaMcp\schema-mcp.exe` ;
-- les arguments de cette commande. Ils sont facultatifs : `serve --config`, suivi d'un chemin, donne un
-  fichier de connexions autre que celui par défaut.
+- les arguments de cette commande. Ils sont facultatifs : après `serve`, `--config` donne un fichier de
+  connexions autre que celui par défaut, et `--connection` limite le serveur MCP à une connexion.
 
 Le plus simple est de demander à l'agent de votre client d'écrire cette déclaration. Donnez-lui ces
 trois informations, et demandez-lui où son application déclare les serveurs MCP locaux. L'agent

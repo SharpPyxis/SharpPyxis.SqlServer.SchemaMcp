@@ -63,11 +63,27 @@ public sealed class CommandLineTests
     [InlineData("--config")]
     [InlineData("--config=")]
     [InlineData("--config", "")]
+    [InlineData("--connection", "--config", "client.dat")]
     public void AnOptionWithoutItsValueIsRefused(params string[] args)
     {
         var exception = Assert.Throws<InvalidOperationException>(() => CommandLine.Parse(args));
 
-        Assert.Equal("--config needs a value.", exception.Message);
+        Assert.Equal($"{args[0].TrimEnd('=')} needs a value.", exception.Message);
+    }
+
+    [Fact]
+    public void AConnectionAndItsFileAreGivenTogether()
+    {
+        var line = CommandLine.Parse(["serve", "--config", File, "--connection", "North sales"]);
+
+        Assert.Equal("North sales", line.Connection);
+        Assert.Equal(File, line.ConfigPath);
+    }
+
+    [Fact]
+    public void ConfigureTakesNoConnectionOption()
+    {
+        Assert.Throws<InvalidOperationException>(() => CommandLine.Parse(["configure", "test", "--connection", "2"]));
     }
 
     [Fact]

@@ -56,7 +56,7 @@ internal static class Configurator
         var database = Ask("Database (empty to choose it per session)");
         var login = Ask("SQL login (empty for Windows authentication)");
         var password = login.Length == 0 ? string.Empty : AskSecret("Password");
-        var label = Ask("Label, to name this target in plain words (optional)");
+        var label = AskLabel(store);
         var trust = AskYesNo("Trust a server certificate the machine does not trust?");
 
         var entry = new ConnectionEntry
@@ -245,6 +245,20 @@ internal static class Configurator
     {
         Console.Write($"{prompt}: ");
         return (Console.ReadLine() ?? string.Empty).Trim();
+    }
+
+    // A label names a connection to --connection as well as to the reader, so it designates one only.
+    // Asked again rather than refused: the password is already typed.
+    private static string AskLabel(ConnectionStore store)
+    {
+        while (true)
+        {
+            var label = Ask("Label, to name this target in plain words (optional)");
+            if (label.Length == 0 || store.LabelProblem(label) is not { } problem)
+                return label;
+
+            Console.WriteLine($"  {problem} Choose another one, or leave it empty.");
+        }
     }
 
     private static bool AskYesNo(string prompt)

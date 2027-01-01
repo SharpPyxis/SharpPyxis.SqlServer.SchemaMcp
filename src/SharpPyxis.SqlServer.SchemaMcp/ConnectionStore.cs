@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -27,6 +28,56 @@ internal sealed class ConnectionStore(string filePath)
 
     /// <summary>Reads the connections, or an empty list when nothing has been configured yet.</summary>
     public IReadOnlyList<ConnectionEntry> Load() => ReadFile().Connections;
+
+    /// <summary>
+    /// Finds the connection a server is limited to, by its label or its identifier, or throws
+    /// <see cref="InvalidOperationException"/> saying why it cannot be used.
+    /// </summary>
+    public ConnectionEntry FindTarget(string labelOrId)
+    {
+        var connections = Load();
+
+        // Digits are an identifier, and nothing else: configure refuses a label made of digits.
+        var matches = IsIdentifier(labelOrId)
+            ? connections.Where(entry => entry.Id.ToString(CultureInfo.InvariantCulture) == labelOrId).ToArray()
+            : connections.Where(entry => SameLabel(entry.Label, labelOrId)).ToArray();
+
+        if (matches.Length == 0)
+            throw new InvalidOperationException(
+                $"No connection '{labelOrId}' in {FilePath}. It holds: "
+                + (connections.Count == 0 ? "nothing." : $"{DescribeAll(connections)}."));
+
+        // A label was free of any check until 0.2.0, so a file may hold the same one twice.
+        if (matches.Length > 1)
+            throw new InvalidOperationException(
+                $"Several connections are labelled '{labelOrId}': {DescribeAll(matches)}. Give the identifier instead.");
+
+        if (matches[0].Database is not { Length: > 0 })
+            throw new InvalidOperationException(
+                $"Connection {matches[0].Id} = {matches[0].Describe()} names a server only, and --connection limits the "
+                + $"server to one database. Declare a connection that names it: schema-mcp {Configurator.Command("add", FilePath)}");
+
+        return matches[0];
+    }
+
+    /// <summary>Why a new connection cannot take this label, or null when it can.</summary>
+    public string? LabelProblem(string label)
+    {
+        if (IsIdentifier(label))
+            return "A label made of digits only would read as the identifier of a connection.";
+
+        return Load().FirstOrDefault(entry => SameLabel(entry.Label, label)) is { } taken
+            ? $"Connection {taken.Id} already has this label: {taken.Describe()}."
+            : null;
+    }
+
+    private static bool IsIdentifier(string text) => text.Length > 0 && text.All(char.IsAsciiDigit);
+
+    private static bool SameLabel(string? label, string other) =>
+        string.Equals(label?.Trim(), other.Trim(), StringComparison.OrdinalIgnoreCase);
+
+    private static string DescribeAll(IEnumerable<ConnectionEntry> connections) =>
+        string.Join("; ", connections.Select(entry => $"{entry.Id} = {entry.Describe()}"));
 
     /// <summary>Adds a connection and returns it, with the identifier it was given.</summary>
     public ConnectionEntry Add(ConnectionEntry entry)
