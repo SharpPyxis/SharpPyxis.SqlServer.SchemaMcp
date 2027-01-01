@@ -11,7 +11,7 @@ All notable changes to this project are documented in this file. The format foll
 - `--config <path>` gives the file of connections, to the server and to `configure` alike. It comes
   before `DDL_CONFIG_PATH`, which still works.
 - `serve --connection <label>` limits the server to one connection, given by its label or its number,
-  for a gateway that runs one server per database. `use_connection` is not offered, the descriptions
+  for a gateway that runs one server per database. `list_connections` is not offered, the descriptions
   name that target only, and `server_info` says nothing of the machine. The server refuses to start
   when the connection is unknown, shares its label, or names no database. Without the option, every
   connection is offered, and the conversation goes from one to another.
@@ -22,8 +22,9 @@ All notable changes to this project are documented in this file. The format foll
   `database` for a connection that names a server only. Nothing is remembered from one call to the
   next, since conversations may share the server: one used to move the target of another. Both can be
   left out when a single connection is declared and names its database.
-- `use_connection` no longer selects. It lists the connections and, for one of them, the databases its
-  login can open, or whether the login could read the data. Its parameter `id` becomes `connection`.
+- `use_connection` becomes `list_connections`, since it no longer selects. It lists the connections and,
+  for one of them, the databases its login can open, or whether the login could read the data. Its
+  parameter `id` becomes `connection`. A client that keeps permissions by tool name asks again.
 - `server_info` no longer names a selected connection.
 - A connection added, or a password replaced, while the server runs counts from the next call.
 - An argument the executable does not know is refused, and the reason written to the error output. It
@@ -36,9 +37,9 @@ All notable changes to this project are documented in this file. The format foll
 
 ### Fixed
 
-- The `configure` commands given by `server_info` and `use_connection` name the file the server reads
-  when it is not the default one. Typed as they were given, they wrote to the default file, and the
-  server never saw the connection.
+- The `configure` commands given by `server_info`, and by a call that finds no connection, name the file
+  the server reads when it is not the default one. Typed as they were given, they wrote to the default
+  file, and the server never saw the connection.
 
 ## [0.1.3] - 2026-11-06
 

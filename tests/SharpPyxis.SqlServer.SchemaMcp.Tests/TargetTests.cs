@@ -79,7 +79,7 @@ public sealed class TargetTests(DemoDatabase database) : IDisposable
     {
         var names = database.CreateTools(target: database.Entry).CreateTools().Select(tool => tool.ProtocolTool.Name).ToList();
 
-        Assert.DoesNotContain("use_connection", names);
+        Assert.DoesNotContain("list_connections", names);
         Assert.Contains("server_info", names);
         Assert.Equal(database.CreateTools().CreateTools().Count() - 1, names.Count);
     }
@@ -96,7 +96,7 @@ public sealed class TargetTests(DemoDatabase database) : IDisposable
             Assert.Contains($"Target: {database.Entry.Describe()}.", tool.ProtocolTool.Description);
             Assert.Contains("This server reads no data", tool.ProtocolTool.Description);
             Assert.DoesNotContain("another client", tool.ProtocolTool.Description);
-            Assert.DoesNotContain("use_connection", tool.ProtocolTool.Description);
+            Assert.DoesNotContain("list_connections", tool.ProtocolTool.Description);
 
             // An argument that names a target is then unknown, and refused by ArgumentCheck.
             var schema = tool.ProtocolTool.InputSchema.GetRawText();

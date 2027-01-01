@@ -322,7 +322,7 @@ L'inverse, en revanche, se vérifie. Un compte `sysadmin` peut lire toutes les d
 détient le droit `SELECT` sur toute la base aussi, que ce droit vienne du rôle `db_datareader`, du rôle
 `db_owner` ou d'un `grant`. Le serveur MCP détecte ces deux cas et les signale. Il le fait d'abord dans
 la console, quand vous testez la connexion avec `configure`. Il le redit une fois, dans le premier
-résultat que l'agent reçoit de chaque base. Et l'outil `use_connection` le répète chaque fois qu'on
+résultat que l'agent reçoit de chaque base. Et l'outil `list_connections` le répète chaque fois qu'on
 l'interroge sur une connexion. Quand le serveur MCP ne détecte rien, il ne dit rien. Ce silence n'est pas une garantie.
 
 ### Ce que peut révéler le code de votre base
@@ -364,7 +364,7 @@ Le serveur MCP propose huit outils, et un neuvième quand vous fournissez un fic
 | `find_references` | Ce qui utilise un objet : les vues, procédures, fonctions et déclencheurs qui s'appuient sur lui, et les tables dont les clés étrangères pointent vers lui. Ou, dans l'autre sens, ce que cet objet utilise. |
 | `search_modules` | Les lignes du texte des vues, procédures, fonctions et déclencheurs qui contiennent un fragment, avec leurs numéros de ligne et, sur demande, quelques lignes autour. |
 | `find_columns` | Les tables et les vues qui ont une colonne d'un nom donné, avec le type de cette colonne. |
-| `use_connection` | Les connexions que vous avez déclarées et, pour l'une d'elles, les bases que son login peut ouvrir. |
+| `list_connections` | Les connexions que vous avez déclarées et, pour l'une d'elles, les bases que son login peut ouvrir. |
 | `server_info` | L'emplacement de l'exécutable, sa version, le fichier des connexions, et les commandes qui les gèrent. L'agent peut ainsi vous répondre si vous lui demandez comment supprimer une connexion. |
 | `read_conventions` | Seulement quand vous fournissez un fichier de conventions : les conventions d'écriture SQL de votre équipe, telles que vous les avez écrites. Voir *Les conventions de votre équipe*, plus bas. |
 
@@ -541,7 +541,7 @@ schema-mcp serve --connection "North sales"
 
 Sans cette option, l'agent travaille sur la connexion que vous demandez, et en change quand vous le lui
 demandez. Cela convient à un poste de travail, où vous travaillez sur plusieurs bases. Avec l'option,
-l'outil `use_connection` n'existe pas, et l'agent n'a pas connaissance des autres connexions. Cela
+l'outil `list_connections` n'existe pas, et l'agent n'a pas connaissance des autres connexions. Cela
 convient à un serveur MCP que plusieurs personnes atteignent par une passerelle : un serveur MCP est
 déclaré pour chaque base, et la passerelle décide qui atteint lequel.
 

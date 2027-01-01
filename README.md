@@ -308,7 +308,7 @@ The opposite, however, can be checked. A `sysadmin` account can read all the dat
 that holds the `SELECT` right on the whole database, whether it comes from the role `db_datareader`, the
 role `db_owner` or a `grant`. The MCP server detects these two cases and reports them. It does so first
 in the console, when you test the connection with `configure`. It says it again once, in the first
-result the agent receives from each database. And the `use_connection` tool repeats it every time it is
+result the agent receives from each database. And the `list_connections` tool repeats it every time it is
 asked about a connection. When the MCP server detects nothing, it says nothing. That silence is not a guarantee.
 
 ### What the code of your database can reveal
@@ -349,7 +349,7 @@ The MCP server offers eight tools, and a ninth when you provide a conventions fi
 | `find_references` | What uses an object: the views, procedures, functions and triggers that rely on it, and the tables whose foreign keys point to it. Or, the other way round, what that object uses. |
 | `search_modules` | The lines of the text of views, procedures, functions and triggers that contain a fragment, with their line numbers and, on request, a few lines around them. |
 | `find_columns` | The tables and views that have a column of a given name, with the type of that column. |
-| `use_connection` | The connections you have declared and, for one of them, the databases its login can open. |
+| `list_connections` | The connections you have declared and, for one of them, the databases its login can open. |
 | `server_info` | Where the executable is, its version, the file of connections, and the commands that manage them. The agent can then answer if you ask it how to remove a connection. |
 | `read_conventions` | Only when you provide a conventions file: the SQL writing conventions of your team, as you wrote them. See *Your team's conventions*, below. |
 
@@ -521,7 +521,7 @@ schema-mcp serve --connection "North sales"
 
 Without this option, the agent works on the connection you ask for, and changes when you ask it to.
 This suits a workstation, where you work on several databases. With the option, the tool
-`use_connection` does not exist, and the agent is not told of the other connections. This suits an MCP
+`list_connections` does not exist, and the agent is not told of the other connections. This suits an MCP
 server that several people reach through a gateway: one MCP server is declared for each database, and
 the gateway decides who reaches which.
 

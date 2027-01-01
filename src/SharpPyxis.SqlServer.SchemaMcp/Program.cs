@@ -80,7 +80,7 @@ builder.Services
         + "never data. What it can read is set by the rights granted to its login, not by this server. "
         + (settings.Target is null
             ? "Each call names the connection it reads, and the database when the connection names a server "
-              + "only: nothing is remembered from one call to the next. use_connection lists the connections; "
+              + "only: nothing is remembered from one call to the next. list_connections lists the connections; "
               + "every result names the target it came from."
             : $"It reads one database: {settings.Target.Describe()}."))
     .WithStdioServerTransport()

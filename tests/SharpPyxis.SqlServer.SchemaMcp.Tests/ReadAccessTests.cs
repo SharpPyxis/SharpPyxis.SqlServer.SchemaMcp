@@ -22,12 +22,12 @@ public sealed class ReadAccessTests(DemoDatabase database)
     }
 
     [Fact]
-    public void UseConnectionGivesTheWarningEachTimeItIsAsked()
+    public void ListConnectionsGivesTheWarningEachTimeItIsAsked()
     {
         var tools = database.CreateTools();
 
-        Assert.Contains(Warning, tools.UseConnection("1"));
-        Assert.Contains(Warning, tools.UseConnection("1"));
+        Assert.Contains(Warning, tools.ListConnections("1"));
+        Assert.Contains(Warning, tools.ListConnections("1"));
     }
 
     // The demo database documents one table and one of its columns.

@@ -118,7 +118,7 @@ internal sealed partial class SchemaTools(SchemaSettings settings, ConnectionSto
         List<McpServerTool> tools =
         [
             .. settings.Target is null
-                ? [CreateTool(nameof(UseConnection)), CreateTool(nameof(ServerInfo))]
+                ? [CreateTool(nameof(ListConnections)), CreateTool(nameof(ServerInfo))]
                 : (McpServerTool[])[CreateTool(nameof(TargetInfo))],
             CreateTool(nameof(ListObjects)), CreateTool(nameof(DescribeObject)), CreateTool(nameof(ScriptObject)),
             CreateTool(nameof(FindReferences)),
@@ -244,12 +244,12 @@ internal sealed partial class SchemaTools(SchemaSettings settings, ConnectionSto
     }
 
     /// <summary>Lists the connections, or says what one of them opens. Selects nothing.</summary>
-    [McpServerTool(Name = "use_connection", ReadOnly = true)]
+    [McpServerTool(Name = "list_connections", ReadOnly = true)]
     [Description("Lists the connections to SQL Server databases that the user declared. Given one, lists the "
                + "databases its login can open; given a database too, or a connection that names its own, tells whether "
                + "the login could read the data and whether the database documents its objects. It selects nothing: "
                + "every other tool takes the connection in its own parameters, and needs no call to this one first.")]
-    public string UseConnection(
+    public string ListConnections(
         [Description("Connection to describe, by its label or its number. Omit to list them all.")]
         string? connection = null,
         [Description("Database to describe, for a connection that names a server only.")]
@@ -322,7 +322,7 @@ internal sealed partial class SchemaTools(SchemaSettings settings, ConnectionSto
             Connections are managed from a console, as "{Environment.ProcessPath}" followed by:
             {Configurator.Commands(settings.ConfigPath)}
 
-            A connection added this way is usable at once, and use_connection lists it. The list shown in
+            A connection added this way is usable at once, and list_connections lists it. The list shown in
             the tool descriptions is read when the client starts the server.
             """.Replace("\r\n", "\n");
     }

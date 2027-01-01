@@ -4,7 +4,7 @@ namespace SharpPyxis.SqlServer.SchemaMcp.Tests;
 
 /// <summary>The target each call names, when the server is not limited to one.</summary>
 [Collection(DemoDatabaseCollection.Name)]
-public sealed class UseConnectionTests(DemoDatabase database) : IDisposable
+public sealed class CallTargetTests(DemoDatabase database) : IDisposable
 {
     private readonly string _folder = Directory.CreateTempSubdirectory("SchemaMcp.Tests").FullName;
 
@@ -55,7 +55,7 @@ public sealed class UseConnectionTests(DemoDatabase database) : IDisposable
 
         await tools.ListObjects(schema: "stock", connection: "Demo");
         var unnamed = await tools.ListObjects(schema: "stock");
-        var described = tools.UseConnection("3");
+        var described = tools.ListConnections("3");
         var unnamedAgain = await tools.ListObjects(schema: "stock");
 
         Assert.StartsWith("Several connections", unnamed);
@@ -136,7 +136,7 @@ public sealed class UseConnectionTests(DemoDatabase database) : IDisposable
     [Fact]
     public void WithoutArgumentsTheConnectionsAreListed()
     {
-        var result = SeveralConnections(out _).UseConnection();
+        var result = SeveralConnections(out _).ListConnections();
 
         Assert.Equal(4, result.Split('\n').Length);
         Assert.Contains("2\tServer (", result);
