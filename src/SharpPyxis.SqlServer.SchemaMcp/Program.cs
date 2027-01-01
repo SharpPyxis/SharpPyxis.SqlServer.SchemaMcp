@@ -3,19 +3,34 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using SharpPyxis.SqlServer.SchemaMcp;
 
-var settings = SchemaSettings.FromEnvironment();
+CommandLine commandLine;
+SchemaSettings settings;
+try
+{
+    commandLine = CommandLine.Parse(args);
+    settings = SchemaSettings.FromEnvironment(commandLine.ConfigPath);
+
+    if (commandLine is { Verb: null or "serve", ConfigPath: not null } && settings.EnvironmentConnection is not null)
+        throw new InvalidOperationException(
+            "--config and the CONNECTION_STRING environment variable both say where the connections come from. Keep one.");
+}
+catch (InvalidOperationException exception)
+{
+    // stderr is what a client keeps in its log: stdout belongs to the protocol.
+    Console.Error.WriteLine($"schema-mcp: {exception.Message}");
+    return 1;
+}
+
 var store = new ConnectionStore(settings.ConfigPath);
 
-var verb = args is [var first, ..] ? first.ToLowerInvariant() : null;
-
 // Credentials are typed here, in the foreground, started by the user. The server never asks.
-if (verb == "configure")
-    return Configurator.Run(store, args);
+if (commandLine.Verb == "configure")
+    return Configurator.Run(store, commandLine.Arguments);
 
 // An MCP client always launches this with stdin on a pipe; a person launching it from a console
 // does not. That is what tells a server start from someone looking for the command line — and
 // 'serve' says it outright, for a configuration that would rather be explicit.
-if (verb != "serve" && !Console.IsInputRedirected)
+if (commandLine.Verb == "help" || (commandLine.Verb != "serve" && !Console.IsInputRedirected))
 {
     Console.WriteLine("""
         SharpPyxis.SqlServer.SchemaMcp — read-only access to the DDL of SQL Server databases.
@@ -25,11 +40,15 @@ if (verb != "serve" && !Console.IsInputRedirected)
 
           schema-mcp configure   manage the connections it works against
           schema-mcp serve       run the server against this console, for debugging
+
+        Option of both:
+
+          --config <path>        the file of connections, instead of the default one
         """);
     return 0;
 }
 
-var builder = Host.CreateApplicationBuilder(args);
+var builder = Host.CreateApplicationBuilder();
 
 // stdout belongs to the MCP protocol: every log goes to stderr.
 builder.Logging.AddConsole(options => options.LogToStandardErrorThreshold = LogLevel.Trace);

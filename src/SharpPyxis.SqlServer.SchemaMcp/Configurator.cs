@@ -13,7 +13,7 @@ namespace SharpPyxis.SqlServer.SchemaMcp;
 internal static class Configurator
 {
     /// <summary>Runs the sub-command and returns the process exit code.</summary>
-    public static int Run(ConnectionStore store, string[] arguments)
+    public static int Run(ConnectionStore store, IReadOnlyList<string> arguments)
     {
         // Checked before anything is asked: otherwise 'add' takes every answer, the password included,
         // and fails only when it writes the file.
@@ -28,10 +28,10 @@ internal static class Configurator
 
         // No verb prints the help. Starting an interactive prompt on a bare command hides the other
         // sub-commands from whoever did not already know they existed.
-        if (arguments.Length <= 1)
+        if (arguments.Count == 0)
             return Usage(store);
 
-        return arguments[1].ToLowerInvariant() switch
+        return arguments[0].ToLowerInvariant() switch
         {
             "add" or "--add" => Add(store),
             "list" or "--list" => List(store),
@@ -98,9 +98,9 @@ internal static class Configurator
         return 0;
     }
 
-    private static int Remove(ConnectionStore store, string[] arguments)
+    private static int Remove(ConnectionStore store, IReadOnlyList<string> arguments)
     {
-        if (arguments.Length < 3 || !int.TryParse(arguments[2], out var id))
+        if (arguments.Count < 2 || !int.TryParse(arguments[1], out var id))
         {
             Console.Error.WriteLine("Usage: configure remove <id>");
             return 1;
@@ -117,20 +117,37 @@ internal static class Configurator
     }
 
     /// <summary>The sub-commands as the help lists them, shared with server_info so the two never disagree.</summary>
-    public const string Commands = """
-          configure add                 record a new connection, testing it first
-          configure list                show what is recorded
-          configure test [id]           test one recorded connection, or all of them
-          configure set-password <id>   replace the password of one connection
-          configure remove <id>         delete one connection
-        """;
+    public static string Commands(string filePath)
+    {
+        (string Command, string Effect)[] commands =
+        [
+            (Command("add", filePath), "record a new connection, testing it first"),
+            (Command("list", filePath), "show what is recorded"),
+            (Command("test [id]", filePath), "test one recorded connection, or all of them"),
+            (Command("set-password <id>", filePath), "replace the password of one connection"),
+            (Command("remove <id>", filePath), "delete one connection"),
+        ];
+
+        var width = commands.Max(entry => entry.Command.Length) + 3;
+        return string.Join('\n', commands.Select(entry => $"  {entry.Command.PadRight(width)}{entry.Effect}"));
+    }
+
+    /// <summary>
+    /// One sub-command, as typed to reach <paramref name="filePath"/>. Any file but the default one is
+    /// named: the console where the user types it does not have the environment of the server, and the
+    /// connection would otherwise go to a file the server does not read.
+    /// </summary>
+    public static string Command(string action, string filePath) =>
+        string.Equals(filePath, ConnectionStore.DefaultPath, StringComparison.OrdinalIgnoreCase)
+            ? $"configure {action}"
+            : $"configure {action} --config \"{filePath}\"";
 
     private static int Usage(ConnectionStore store)
     {
         Console.WriteLine($"""
             Manages the connections this server can work against.
 
-            {Commands}
+            {Commands(store.FilePath)}
 
             Nothing is recorded until a connection has been tested, or kept despite a failed test.
             """);
@@ -138,14 +155,14 @@ internal static class Configurator
         return 1;
     }
 
-    private static int Test(ConnectionStore store, string[] arguments)
+    private static int Test(ConnectionStore store, IReadOnlyList<string> arguments)
     {
         var connections = store.Load();
-        if (arguments.Length >= 3)
+        if (arguments.Count >= 2)
         {
-            if (!int.TryParse(arguments[2], out var id) || connections.FirstOrDefault(entry => entry.Id == id) is not { } one)
+            if (!int.TryParse(arguments[1], out var id) || connections.FirstOrDefault(entry => entry.Id == id) is not { } one)
             {
-                Console.Error.WriteLine($"No connection {arguments[2]}.");
+                Console.Error.WriteLine($"No connection {arguments[1]}.");
                 return 1;
             }
 
@@ -171,10 +188,10 @@ internal static class Configurator
 
     // Replacing a password without retyping a server, a database and a login is what keeps a
     // rotated secret from being a chore.
-    private static int SetPassword(ConnectionStore store, string[] arguments)
+    private static int SetPassword(ConnectionStore store, IReadOnlyList<string> arguments)
     {
-        if (arguments.Length < 3
-            || !int.TryParse(arguments[2], out var id)
+        if (arguments.Count < 2
+            || !int.TryParse(arguments[1], out var id)
             || store.Load().FirstOrDefault(entry => entry.Id == id) is not { } existing)
         {
             Console.Error.WriteLine("Usage: configure set-password <id>");

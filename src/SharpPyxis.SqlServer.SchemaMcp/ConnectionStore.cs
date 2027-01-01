@@ -17,7 +17,7 @@ internal sealed class ConnectionStore(string filePath)
 {
     private static readonly JsonSerializerOptions SerializerOptions = new() { WriteIndented = false };
 
-    /// <summary>Where the file lives unless <c>DDL_CONFIG_PATH</c> says otherwise.</summary>
+    /// <summary>Where the file lives unless <c>--config</c> or <c>DDL_CONFIG_PATH</c> says otherwise.</summary>
     public static string DefaultPath => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
         "SharpPyxis.SqlServer.SchemaMcp",

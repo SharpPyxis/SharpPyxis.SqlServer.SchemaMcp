@@ -152,7 +152,8 @@ internal sealed partial class SchemaTools(SchemaSettings settings, ConnectionSto
     {
         var connections = LoadConnections();
         if (connections.Count == 0)
-            return $"No connection is configured. Run 'schema-mcp configure add' first (file: {settings.ConfigPath}).";
+            return $"No connection is configured. The user declares one from a console: "
+                 + $"schema-mcp {Configurator.Command("add", settings.ConfigPath)} (file: {settings.ConfigPath}).";
 
         if (id is null)
             return "Available connections:" + Environment.NewLine
@@ -168,7 +169,7 @@ internal sealed partial class SchemaTools(SchemaSettings settings, ConnectionSto
         {
             if (database is { Length: > 0 } && !string.Equals(database, declared, StringComparison.OrdinalIgnoreCase))
                 return $"Connection {chosen.Id} works on the database {declared}, and only on it. To work on {database}, "
-                     + "the user declares a connection for it: schema-mcp configure add.";
+                     + $"the user declares a connection for it: schema-mcp {Configurator.Command("add", settings.ConfigPath)}";
 
             _active = new ActiveConnection(chosen, declared);
             return _active.Stamp("Selected.");
@@ -255,7 +256,7 @@ internal sealed partial class SchemaTools(SchemaSettings settings, ConnectionSto
             Conventions file: {conventions}
 
             Connections are managed from a console, as "{Environment.ProcessPath}" followed by:
-            {Configurator.Commands}
+            {Configurator.Commands(settings.ConfigPath)}
 
             A connection added this way is usable at once through use_connection. The list shown in
             the tool descriptions is read when the client starts the server.

@@ -4,6 +4,24 @@ All notable changes to this project are documented in this file. The format foll
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- `--config <path>` gives the file of connections, to the server and to `configure` alike. It comes
+  before `DDL_CONFIG_PATH`, which still works.
+
+### Changed
+
+- An argument the executable does not know is refused, and the reason written to the error output. It
+  was ignored before: a misspelled option started the server on the default file.
+
+### Fixed
+
+- The `configure` commands given by `server_info` and `use_connection` name the file the server reads
+  when it is not the default one. Typed as they were given, they wrote to the default file, and the
+  server never saw the connection.
+
 ## [0.1.3] - 2026-11-06
 
 ### Added

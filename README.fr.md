@@ -515,6 +515,19 @@ définitions d'objets, et rien d'autre.
 Le fichier ne peut être déchiffré ni depuis un autre compte Windows, ni sur une autre machine. Si vous
 changez de machine, les connexions sont à déclarer de nouveau.
 
+Par défaut, le fichier se trouve dans le dossier `%APPDATA%` de votre compte. L'option `--config` en
+donne un autre, par exemple pour séparer les connexions de chaque client. La même option se donne à
+`configure` et au serveur MCP, pour que les deux travaillent sur le même fichier :
+
+```text
+schema-mcp configure add --config "C:\Clients\north.dat"
+schema-mcp serve --config "C:\Clients\north.dat"
+```
+
+La première commande enregistre une connexion dans ce fichier. La seconde est la commande que le client
+déclare. Le serveur MCP propose alors toutes les connexions de ce fichier, et vous pouvez passer de
+l'une à l'autre pendant une conversation.
+
 ### Le client
 
 Le client est l'application d'IA qui lance le serveur MCP. Chaque client déclare ses serveurs MCP dans
@@ -528,8 +541,8 @@ La déclaration tient en trois informations, les mêmes pour tous les clients :
   outils du serveur ;
 - la commande qui lance le serveur MCP : le chemin complet de l'exécutable, par exemple
   `C:\Tools\SchemaMcp\schema-mcp.exe` ;
-- la variable d'environnement `DDL_CONFIG_PATH`, qui indique où se trouve le fichier des connexions.
-  Elle est facultative : sans elle, le fichier se trouve dans le dossier `%APPDATA%` de votre compte.
+- les arguments de cette commande. Ils sont facultatifs : `serve --config`, suivi d'un chemin, donne un
+  fichier de connexions autre que celui par défaut.
 
 Le plus simple est de demander à l'agent de votre client d'écrire cette déclaration. Donnez-lui ces
 trois informations, et demandez-lui où son application déclare les serveurs MCP locaux. L'agent
@@ -542,6 +555,10 @@ déclaration, puis demandez à l'agent quelle version du serveur MCP tourne. Pou
 appelle l'outil `server_info`, qui rend le chemin de l'exécutable, sa version et la connexion
 sélectionnée. Si l'agent ne trouve pas cet outil, le client n'a pas chargé le serveur MCP.
 
+Le serveur MCP refuse de démarrer quand il reçoit un argument qu'il ne connaît pas, comme une option
+mal orthographiée. Il en écrit la raison sur sa sortie d'erreur, que la plupart des clients conservent
+dans un journal.
+
 Le serveur MCP n'ouvre aucun port réseau. Sa seule connexion est celle qu'il établit vers l'instance
 SQL Server.
 
@@ -553,7 +570,7 @@ Quatre variables d'environnement configurent le serveur MCP :
 
 | Variable | Rôle |
 | --- | --- |
-| `DDL_CONFIG_PATH` | L'emplacement du fichier des connexions. |
+| `DDL_CONFIG_PATH` | L'emplacement du fichier des connexions. L'option `--config` fait de même, et l'emporte quand les deux sont données. |
 | `DDL_MAX_RESULTS` | Le nombre maximal de lignes d'une réponse, 200 par défaut. L'agent ne peut pas le modifier. |
 | `DDL_CONVENTIONS_PATH` | L'emplacement du fichier de conventions de votre équipe, quand il n'est pas à côté de l'exécutable. Facultatif. |
 | `CONNECTION_STRING` | Une connexion unique, déclarée sans le fichier. Elle sert là où DPAPI n'existe pas, hors de Windows. Le mot de passe est alors en clair dans la configuration du client. |

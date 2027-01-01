@@ -3,7 +3,7 @@ using Microsoft.Data.SqlClient;
 namespace SharpPyxis.SqlServer.SchemaMcp;
 
 /// <summary>
-/// What the server reads from its environment: how much it may return, where its connections are
+/// What the server is set up with: how much it may return, where its connections are
 /// stored, the single connection an environment variable may declare instead of that file, and where
 /// the conventions file of the team would be.
 /// </summary>
@@ -17,11 +17,12 @@ internal sealed record SchemaSettings(
     /// Reads <c>DDL_MAX_RESULTS</c>, <c>DDL_CONFIG_PATH</c>, <c>DDL_CONVENTIONS_PATH</c> and
     /// <c>CONNECTION_STRING</c>, all optional. <c>CONNECTION_STRING</c> declares one connection without
     /// the encrypted file, which is how the server runs where DPAPI does not.
+    /// <paramref name="configPath"/>, given on the command line, comes before <c>DDL_CONFIG_PATH</c>.
     /// </summary>
-    public static SchemaSettings FromEnvironment()
+    public static SchemaSettings FromEnvironment(string? configPath = null)
     {
-        var configPath = Environment.GetEnvironmentVariable("DDL_CONFIG_PATH") is { Length: > 0 } path
-            ? path
+        configPath ??= Environment.GetEnvironmentVariable("DDL_CONFIG_PATH") is { Length: > 0 } path
+            ? Path.GetFullPath(path)
             : ConnectionStore.DefaultPath;
 
         // Next to the executable by default. The variable is for where nobody puts a file by hand: an
