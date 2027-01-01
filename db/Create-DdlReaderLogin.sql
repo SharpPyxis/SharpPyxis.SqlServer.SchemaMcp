@@ -21,28 +21,31 @@
 --   2. Run it as a login allowed to create logins and users: in practice, an administrator of the
 --      instance.
 --
---   3. Run it in SQLCMD mode. The four :setvar lines below are commands of sqlcmd, not T-SQL. SSMS
+--   3. Run it in SQLCMD mode. The two :setvar lines below are commands of sqlcmd, not T-SQL. SSMS
 --      understands them only in SQLCMD mode (menu Query > SQLCMD Mode). Without it, the script stops on
 --      its first line, and nothing is created.
 --
---   4. Change the four values below. The names are examples. The password must be yours: it is checked
---      against the password policy of Windows.
+--   4. Change the two values below: the database, and a password of yours, which is checked against the
+--      password policy of Windows. The login is named after the database: ddl_reader_mcp_demo for a
+--      database named demo.
+--
+-- To open several databases, run the script once for each: every database gets a login of its own, which
+-- cannot enter the others.
 --
 -- After running it, connect to the database as the new login, and run Verify-DdlReaderRights.sql. That
 -- script checks what the login can and cannot do. This one, run by an administrator, cannot tell.
 
-:setvar Login    ddl_reader_mcp
-:setvar Password "Change-this-password-1"
-:setvar Role     schema_mcp_reader
 :setvar Database demo
+:setvar Password "Change-this-password-1"
 
 -- 1. The login. It is created at the level of the instance, in master, and it is what opens a
 --    connection. check_policy applies the password rules of Windows, such as length and complexity.
 --    default_database is the database a connection lands in when it names none.
+--    The name carries the database, since logins are shared by the whole instance.
 use master;
 go
 
-create login [$(Login)]
+create login [ddl_reader_mcp_$(Database)]
     with password = N'$(Password)', check_policy = on, default_database = [$(Database)];
 go
 
@@ -51,7 +54,7 @@ go
 use [$(Database)];
 go
 
-create user [$(Login)] for login [$(Login)];
+create user [ddl_reader_mcp_$(Database)] for login [ddl_reader_mcp_$(Database)];
 go
 
 -- 3. A role holds the right, and the user becomes a member of it. When another account needs the same
@@ -61,8 +64,8 @@ go
 --        create login [DOMAIN\someone] from windows;                -- in master
 --        create user [DOMAIN\someone] for login [DOMAIN\someone];   -- in the database
 --        alter role [schema_mcp_reader] add member [DOMAIN\someone];
-create role [$(Role)];
-alter role [$(Role)] add member [$(Login)];
+create role [schema_mcp_reader];
+alter role [schema_mcp_reader] add member [ddl_reader_mcp_$(Database)];
 go
 
 -- 4. The one right granted. VIEW DEFINITION reads the definition of objects: columns and their types,
@@ -72,8 +75,8 @@ go
 --    By default the right covers the whole database. To limit it to one schema, comment out the first
 --    line below and uncomment the second, with the name of your schema. The MCP server is not told of
 --    that limit: it simply sees fewer objects. The limit lives in the rights, where you control it.
-grant view definition to [$(Role)];
--- grant view definition on schema::[sales] to [$(Role)];
+grant view definition to [schema_mcp_reader];
+-- grant view definition on schema::[sales] to [schema_mcp_reader];
 go
 
 -- 5. The only writes left open by the default rights of a database. When database diagrams are used in
@@ -87,16 +90,16 @@ go
 --    the catalog views of the sys schema, the views that describe the objects: exactly what the MCP
 --    server reads. The login would see nothing. Rights that your database grants to public beyond the
 --    defaults stay granted; Review-PublicPermissions.sql lists them.
-if object_id(N'dbo.sp_creatediagram') is not null deny execute on dbo.sp_creatediagram to [$(Role)];
-if object_id(N'dbo.sp_alterdiagram') is not null deny execute on dbo.sp_alterdiagram to [$(Role)];
-if object_id(N'dbo.sp_renamediagram') is not null deny execute on dbo.sp_renamediagram to [$(Role)];
-if object_id(N'dbo.sp_dropdiagram') is not null deny execute on dbo.sp_dropdiagram to [$(Role)];
+if object_id(N'dbo.sp_creatediagram') is not null deny execute on dbo.sp_creatediagram to [schema_mcp_reader];
+if object_id(N'dbo.sp_alterdiagram') is not null deny execute on dbo.sp_alterdiagram to [schema_mcp_reader];
+if object_id(N'dbo.sp_renamediagram') is not null deny execute on dbo.sp_renamediagram to [schema_mcp_reader];
+if object_id(N'dbo.sp_dropdiagram') is not null deny execute on dbo.sp_dropdiagram to [schema_mcp_reader];
 go
 
--- To undo what this script created, as an administrator, with your own names:
+-- To undo what this script created, as an administrator, with the name of your database:
 --
 --     use [your_database];
---     drop user [ddl_reader_mcp];
+--     drop user [ddl_reader_mcp_your_database];
 --     drop role [schema_mcp_reader];
 --     use master;
---     drop login [ddl_reader_mcp];
+--     drop login [ddl_reader_mcp_your_database];

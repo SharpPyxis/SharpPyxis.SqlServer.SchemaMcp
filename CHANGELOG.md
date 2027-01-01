@@ -20,6 +20,10 @@ All notable changes to this project are documented in this file. The format foll
 
 - An argument the executable does not know is refused, and the reason written to the error output. It
   was ignored before: a misspelled option started the server on the default file.
+- `Create-DdlReaderLogin.sql` asks for two values instead of four, the database and the password. The
+  login is named after the database, `ddl_reader_mcp_<database>`, so the script can run for several
+  databases of an instance: it failed on the second one, the login existing already. A login created
+  before keeps its name and its rights.
 - `configure add` asks again for a label that another connection has, or that is made of digits only.
 
 ### Fixed

@@ -117,13 +117,13 @@ Windows*, plus bas.
 Le script `db/Create-DdlReaderLogin.sql` s'exécute sous un compte autorisé à créer des logins et des
 utilisateurs. En pratique, un administrateur de l'instance.
 
-Il s'exécute en **mode SQLCMD**. Le script commence par quatre lignes `:setvar`, qui fixent le nom du
-login, son mot de passe, le nom du rôle et le nom de la base. Ces lignes ne sont pas du T-SQL : ce sont
-des commandes de `sqlcmd`, que SSMS ne comprend qu'en mode SQLCMD (menu *Requête > Mode SQLCMD*). Sans
-ce mode, le script s'arrête sur sa première ligne, et rien n'est créé.
+Il s'exécute en **mode SQLCMD**. Le script commence par deux lignes `:setvar`, qui fixent le nom de la
+base et le mot de passe du login. Ces lignes ne sont pas du T-SQL : ce sont des commandes de `sqlcmd`,
+que SSMS ne comprend qu'en mode SQLCMD (menu *Requête > Mode SQLCMD*). Sans ce mode, le script s'arrête
+sur sa première ligne, et rien n'est créé.
 
-Avant de l'exécuter, remplacez les quatre valeurs. Les noms sont des exemples. Le mot de passe doit
-être le vôtre.
+Avant de l'exécuter, remplacez les deux valeurs. Le mot de passe doit être le vôtre. Le script nomme le
+login d'après la base : pour une base nommée `demo`, le login est `ddl_reader_mcp_demo`.
 
 Le script fait cinq choses, dans cet ordre :
 
@@ -136,10 +136,8 @@ Le script fait cinq choses, dans cet ordre :
 Le voici en entier :
 
 ```sql
-:setvar Login    ddl_reader_mcp
-:setvar Password "Change-this-password-1"
-:setvar Role     schema_mcp_reader
 :setvar Database demo
+:setvar Password "Change-this-password-1"
 
 -- 1. The login. It is created at the level of the instance, in master, and it is what opens a
 --    connection. check_policy applies the password rules of Windows, such as length and complexity.
@@ -147,7 +145,7 @@ Le voici en entier :
 use master;
 go
 
-create login [$(Login)]
+create login [ddl_reader_mcp_$(Database)]
     with password = N'$(Password)', check_policy = on, default_database = [$(Database)];
 go
 
@@ -156,25 +154,25 @@ go
 use [$(Database)];
 go
 
-create user [$(Login)] for login [$(Login)];
+create user [ddl_reader_mcp_$(Database)] for login [ddl_reader_mcp_$(Database)];
 go
 
 -- 3. A role holds the right, and the user becomes a member of it.
-create role [$(Role)];
-alter role [$(Role)] add member [$(Login)];
+create role [schema_mcp_reader];
+alter role [schema_mcp_reader] add member [ddl_reader_mcp_$(Database)];
 go
 
 -- 4. The one right granted. By default it covers the whole database. To limit it to one schema, comment
 --    out the first line below and uncomment the second, with the name of your schema.
-grant view definition to [$(Role)];
--- grant view definition on schema::[sales] to [$(Role)];
+grant view definition to [schema_mcp_reader];
+-- grant view definition on schema::[sales] to [schema_mcp_reader];
 go
 
 -- 5. The only writes left open by the default rights of a database.
-if object_id(N'dbo.sp_creatediagram') is not null deny execute on dbo.sp_creatediagram to [$(Role)];
-if object_id(N'dbo.sp_alterdiagram') is not null deny execute on dbo.sp_alterdiagram to [$(Role)];
-if object_id(N'dbo.sp_renamediagram') is not null deny execute on dbo.sp_renamediagram to [$(Role)];
-if object_id(N'dbo.sp_dropdiagram') is not null deny execute on dbo.sp_dropdiagram to [$(Role)];
+if object_id(N'dbo.sp_creatediagram') is not null deny execute on dbo.sp_creatediagram to [schema_mcp_reader];
+if object_id(N'dbo.sp_alterdiagram') is not null deny execute on dbo.sp_alterdiagram to [schema_mcp_reader];
+if object_id(N'dbo.sp_renamediagram') is not null deny execute on dbo.sp_renamediagram to [schema_mcp_reader];
+if object_id(N'dbo.sp_dropdiagram') is not null deny execute on dbo.sp_dropdiagram to [schema_mcp_reader];
 go
 ```
 
@@ -189,6 +187,11 @@ contraintes. Il ne lui permet pas de lire le contenu d'une table. Il ne lui perm
 d'exécuter une procédure, ni de modifier quoi que ce soit. C'est le principe du moindre privilège : un
 login reçoit ce dont sa tâche a besoin, et rien d'autre. Chaque outil du serveur MCP fonctionne avec ce
 seul droit.
+
+**Un login par base.** Un login appartient à toute l'instance, et il n'entre que dans les bases où il a
+un utilisateur. Le script crée cet utilisateur dans une seule base. Pour ouvrir une deuxième base au
+serveur MCP, relancez le script avec son nom : il crée un deuxième login, qui ne peut pas entrer dans la
+première. Une connexion déclarée avec la mauvaise base est alors refusée par SQL Server.
 
 **Un rôle, plutôt qu'un droit accordé directement au login.** Le droit est accordé à un rôle, et le
 login devient membre de ce rôle. Si un autre compte a un jour besoin du même accès — un second login,
