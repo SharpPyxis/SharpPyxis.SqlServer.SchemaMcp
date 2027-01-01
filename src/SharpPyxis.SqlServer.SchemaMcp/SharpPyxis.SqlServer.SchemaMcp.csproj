@@ -11,16 +11,19 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="Microsoft.Extensions.Hosting" Version="10.0.14" />
+    <PackageReference Include="Microsoft.Extensions.Hosting" Version="10.0.16" />
     <!-- SMO brings Microsoft.Data.SqlClient (6.1.3 with SMO 181.37.1), and there is deliberately no direct
-         reference to it. Raising SqlClient without SMO risks a binary mismatch the compiler does not see. -->
+         reference to it. Raising SqlClient without SMO risks a binary mismatch the compiler does not see.
+         Held at 181.37.1: from 181.38.1 on, SqlClient brings Microsoft.Identity.Client.NativeInterop, a
+         native library under the Microsoft Software License Terms, for a sign-in this server does not use. -->
     <PackageReference Include="Microsoft.SqlServer.SqlManagementObjects" Version="181.37.1" />
-    <PackageReference Include="ModelContextProtocol" Version="2.3.1" />
-    <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="10.0.14" />
+    <!-- 2.5.0 moves every Microsoft.Extensions package to .NET 11: to raise with the target framework. -->
+    <PackageReference Include="ModelContextProtocol" Version="2.4.1" />
+    <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="10.0.16" />
     <!-- SqlClient 6.1.3 brings Pkcs 9.0.4, under two advisories of 2026-10-13 (CVE-2026-84008 and
          CVE-2026-70162, denial of service), fixed in 10.0.13. Referenced here only to raise it: drop
          the line once SMO brings a fixed version. -->
-    <PackageReference Include="System.Security.Cryptography.Pkcs" Version="10.0.14" />
+    <PackageReference Include="System.Security.Cryptography.Pkcs" Version="10.0.16" />
   </ItemGroup>
 
   <ItemGroup>

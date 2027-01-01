@@ -41,6 +41,11 @@ All notable changes to this project are documented in this file. The format foll
   the server reads when it is not the default one. Typed as they were given, they wrote to the default
   file, and the server never saw the connection.
 
+### Security
+
+- The executable contains the .NET runtime 10.0.16 instead of 10.0.14, with the security updates of
+  November and December 2026.
+
 ## [0.1.3] - 2026-11-06
 
 ### Added
