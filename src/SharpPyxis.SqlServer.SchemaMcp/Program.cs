@@ -79,8 +79,9 @@ builder.Services
         "Read-only access to the DDL of SQL Server databases. It returns object definitions only, "
         + "never data. What it can read is set by the rights granted to its login, not by this server. "
         + (settings.Target is null
-            ? "Call use_connection to see the configured targets and to choose one; every result names the "
-              + "target it came from."
+            ? "Each call names the connection it reads, and the database when the connection names a server "
+              + "only: nothing is remembered from one call to the next. use_connection lists the connections; "
+              + "every result names the target it came from."
             : $"It reads one database: {settings.Target.Describe()}."))
     .WithStdioServerTransport()
     .WithTools(tools)

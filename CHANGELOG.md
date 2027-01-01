@@ -13,11 +13,19 @@ All notable changes to this project are documented in this file. The format foll
 - `serve --connection <label>` limits the server to one connection, given by its label or its number,
   for a gateway that runs one server per database. `use_connection` is not offered, the descriptions
   name that target only, and `server_info` says nothing of the machine. The server refuses to start
-  when the connection is unknown, shares its label, or names no database. Without the option, nothing
-  changes: every connection is offered, and the conversation goes from one to another.
+  when the connection is unknown, shares its label, or names no database. Without the option, every
+  connection is offered, and the conversation goes from one to another.
 
 ### Changed
 
+- Each call names what it reads: the six reading tools take `connection`, a label or a number, and
+  `database` for a connection that names a server only. Nothing is remembered from one call to the
+  next, since conversations may share the server: one used to move the target of another. Both can be
+  left out when a single connection is declared and names its database.
+- `use_connection` no longer selects. It lists the connections and, for one of them, the databases its
+  login can open, or whether the login could read the data. Its parameter `id` becomes `connection`.
+- `server_info` no longer names a selected connection.
+- A connection added, or a password replaced, while the server runs counts from the next call.
 - An argument the executable does not know is refused, and the reason written to the error output. It
   was ignored before: a misspelled option started the server on the default file.
 - `Create-DdlReaderLogin.sql` asks for two values instead of four, the database and the password. The

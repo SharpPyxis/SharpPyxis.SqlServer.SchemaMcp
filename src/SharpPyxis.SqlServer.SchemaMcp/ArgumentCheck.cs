@@ -38,6 +38,9 @@ internal static class ArgumentCheck
                 return Refuse(refusal);
             }
 
+            foreach (var (name, text) in NumbersGivenAsText(schema, arguments))
+                call.Arguments![name] = text;
+
             try
             {
                 return await next(context, cancellationToken);
@@ -81,6 +84,18 @@ internal static class ArgumentCheck
         return $"{string.Join("; ", faults)}. Nothing was run. Arguments received: {Describe(arguments)}. "
                + $"Parameters of {toolName}: {DescribeParameters(schema)}. Call it again with these names.";
     }
+
+    /// <summary>
+    /// The numbers given where the schema expects text, as text. The SDK reads "3" as an integer but
+    /// refuses 3 as a string, and a connection is listed by a number.
+    /// </summary>
+    public static IReadOnlyDictionary<string, JsonElement> NumbersGivenAsText(
+        JsonElement schema, IReadOnlyDictionary<string, JsonElement> arguments) =>
+        arguments
+            .Where(argument => argument.Value.ValueKind == JsonValueKind.Number
+                               && schema.GetProperty("properties").TryGetProperty(argument.Key, out var parameter)
+                               && DescribeType(parameter) == "string")
+            .ToDictionary(argument => argument.Key, argument => JsonSerializer.SerializeToElement(argument.Value.GetRawText()));
 
     private static List<string> Required(JsonElement schema) =>
         schema.TryGetProperty("required", out var names) && names.ValueKind == JsonValueKind.Array

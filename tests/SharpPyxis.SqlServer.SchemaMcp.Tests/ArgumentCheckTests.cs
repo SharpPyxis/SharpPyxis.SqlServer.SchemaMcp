@@ -12,7 +12,8 @@ public sealed class ArgumentCheckTests(DemoDatabase database)
         var result = ArgumentCheck.Check("script_object", Schema("script_object"), Arguments("{}"));
 
         Assert.Equal("script_object requires objectName, which the call did not provide. Nothing was run. "
-                     + "Arguments received: none. Parameters of script_object: objectName (string, required). "
+                     + "Arguments received: none. Parameters of script_object: objectName (string, required); "
+                     + "connection (string, optional); database (string, optional). "
                      + "Call it again with these names.",
                      result);
     }
@@ -24,6 +25,17 @@ public sealed class ArgumentCheckTests(DemoDatabase database)
 
         Assert.StartsWith("script_object has no parameter object_name; script_object requires objectName", result);
         Assert.Contains("Arguments received: object_name = \"sales.orders\".", result);
+    }
+
+    // "2 = SVL" reads as a number, and the SDK refuses a number where it expects text.
+    [Fact]
+    public void ANumberIsTakenWhereTextIsExpectedAndOnlyThere()
+    {
+        var texts = ArgumentCheck.NumbersGivenAsText(
+            Schema("list_objects"), Arguments("""{"connection": 2, "limit": 5, "schema": "sales"}"""));
+
+        Assert.Equal("connection", Assert.Single(texts).Key);
+        Assert.Equal("2", texts["connection"].GetString());
     }
 
     // The SDK drops an argument it does not know: the call would run unfiltered and look filtered.

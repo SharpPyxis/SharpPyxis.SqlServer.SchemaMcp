@@ -308,8 +308,8 @@ The opposite, however, can be checked. A `sysadmin` account can read all the dat
 that holds the `SELECT` right on the whole database, whether it comes from the role `db_datareader`, the
 role `db_owner` or a `grant`. The MCP server detects these two cases and reports them. It does so first
 in the console, when you test the connection with `configure`. It says it again once, in the first
-result the agent receives. And the `server_info` tool repeats it every time it is asked. When the MCP
-server detects nothing, it says nothing. That silence is not a guarantee.
+result the agent receives from each database. And the `use_connection` tool repeats it every time it is
+asked about a connection. When the MCP server detects nothing, it says nothing. That silence is not a guarantee.
 
 ### What the code of your database can reveal
 
@@ -349,7 +349,7 @@ The MCP server offers eight tools, and a ninth when you provide a conventions fi
 | `find_references` | What uses an object: the views, procedures, functions and triggers that rely on it, and the tables whose foreign keys point to it. Or, the other way round, what that object uses. |
 | `search_modules` | The lines of the text of views, procedures, functions and triggers that contain a fragment, with their line numbers and, on request, a few lines around them. |
 | `find_columns` | The tables and views that have a column of a given name, with the type of that column. |
-| `use_connection` | The choice of the database to work on, among the connections you have declared. |
+| `use_connection` | The connections you have declared and, for one of them, the databases its login can open. |
 | `server_info` | Where the executable is, its version, the file of connections, and the commands that manage them. The agent can then answer if you ask it how to remove a connection. |
 | `read_conventions` | Only when you provide a conventions file: the SQL writing conventions of your team, as you wrote them. See *Your team's conventions*, below. |
 
@@ -420,7 +420,7 @@ For the same reason, `describe_object` is the tool to know the structure of a ta
 of a production database, it returned about a sixth of what `script_object` returned, in one second
 rather than forty.
 
-Finally, the definitions of the nine tools take about 3,000 tokens. A client that loads its tools in
+Finally, the definitions of the nine tools take about 4,000 tokens. A client that loads its tools in
 advance pays them in every conversation, even one that has nothing to do with a database. A client
 that loads its tools on demand pays them only when a conversation looks for them.
 
@@ -556,7 +556,7 @@ an earlier version, though, as online documentation may: the check below settles
 
 Most clients read their configuration at startup. Restart yours after the declaration, then ask the
 agent which version of the MCP server is running. To answer, the agent calls the tool `server_info`,
-which returns the path of the executable, its version and the selected connection. If the agent does
+which returns the path of the executable and its version. If the agent does
 not find this tool, the client has not loaded the MCP server.
 
 The MCP server refuses to start when it receives an argument it does not know, such as a misspelled
@@ -565,9 +565,14 @@ option. It writes the reason to its error output, which most clients keep in a l
 The MCP server opens no network port. Its only connection is the one it makes to the SQL Server
 instance.
 
-If you have declared several connections, none is chosen at startup. The agent then asks you which
-database to work on, and it only switches to another one when you ask it to. Every result names the
-database it comes from: a wrong target shows at once.
+If you have declared several connections, the agent names one in each of its requests: the one you asked
+for, by its label or its number. You go from one database to another by asking for it, and a single
+conversation can compare two of them. The MCP server remembers no choice from one request to the next,
+because an AI application may share it between several conversations. A request that names no connection
+is refused, with the list of those declared, and the agent asks you which one to use. Every result names
+the database it comes from: a wrong target shows at once.
+
+If you have declared a single connection, and it names its database, the agent has nothing to choose.
 
 Four environment variables set up the MCP server:
 

@@ -35,29 +35,36 @@ internal sealed class ConnectionStore(string filePath)
     /// </summary>
     public ConnectionEntry FindTarget(string labelOrId)
     {
-        var connections = Load();
+        var found = Select(Load(), labelOrId, out var problem)
+                    ?? throw new InvalidOperationException($"{problem} (file: {FilePath})");
 
+        if (found.Database is not { Length: > 0 })
+            throw new InvalidOperationException(
+                $"Connection {found.Id} = {found.Describe()} names a server only, and --connection limits the "
+                + $"server to one database. Declare a connection that names it: schema-mcp {Configurator.Command("add", FilePath)}");
+
+        return found;
+    }
+
+    /// <summary>
+    /// The connection a label or an identifier designates, or null with the <paramref name="problem"/>.
+    /// </summary>
+    public static ConnectionEntry? Select(IReadOnlyList<ConnectionEntry> connections, string labelOrId, out string? problem)
+    {
         // Digits are an identifier, and nothing else: configure refuses a label made of digits.
         var matches = IsIdentifier(labelOrId)
             ? connections.Where(entry => entry.Id.ToString(CultureInfo.InvariantCulture) == labelOrId).ToArray()
             : connections.Where(entry => SameLabel(entry.Label, labelOrId)).ToArray();
 
-        if (matches.Length == 0)
-            throw new InvalidOperationException(
-                $"No connection '{labelOrId}' in {FilePath}. It holds: "
-                + (connections.Count == 0 ? "nothing." : $"{DescribeAll(connections)}."));
-
         // A label was free of any check until 0.2.0, so a file may hold the same one twice.
-        if (matches.Length > 1)
-            throw new InvalidOperationException(
-                $"Several connections are labelled '{labelOrId}': {DescribeAll(matches)}. Give the identifier instead.");
+        problem = matches.Length switch
+        {
+            0 => $"No connection '{labelOrId}'. Those declared: {(connections.Count == 0 ? "none" : DescribeAll(connections))}.",
+            1 => null,
+            _ => $"Several connections are labelled '{labelOrId}': {DescribeAll(matches)}. Give the number instead.",
+        };
 
-        if (matches[0].Database is not { Length: > 0 })
-            throw new InvalidOperationException(
-                $"Connection {matches[0].Id} = {matches[0].Describe()} names a server only, and --connection limits the "
-                + $"server to one database. Declare a connection that names it: schema-mcp {Configurator.Command("add", FilePath)}");
-
-        return matches[0];
+        return problem is null ? matches[0] : null;
     }
 
     /// <summary>Why a new connection cannot take this label, or null when it can.</summary>
@@ -76,7 +83,8 @@ internal sealed class ConnectionStore(string filePath)
     private static bool SameLabel(string? label, string other) =>
         string.Equals(label?.Trim(), other.Trim(), StringComparison.OrdinalIgnoreCase);
 
-    private static string DescribeAll(IEnumerable<ConnectionEntry> connections) =>
+    /// <summary>Connections as the model and the user read them, each with its number.</summary>
+    public static string DescribeAll(IEnumerable<ConnectionEntry> connections) =>
         string.Join("; ", connections.Select(entry => $"{entry.Id} = {entry.Describe()}"));
 
     /// <summary>Adds a connection and returns it, with the identifier it was given.</summary>

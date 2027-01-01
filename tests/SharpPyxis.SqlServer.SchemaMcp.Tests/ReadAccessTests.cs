@@ -10,7 +10,7 @@ public sealed class ReadAccessTests(DemoDatabase database)
     private const string Warning = "This login can read the data of the database (";
 
     [Fact]
-    public async Task TheFirstResultAfterSelectionCarriesTheWarningAndTheNextOnesDoNot()
+    public async Task TheFirstResultOfATargetCarriesTheWarningAndTheNextOnesDoNot()
     {
         var tools = database.CreateTools();
 
@@ -22,12 +22,12 @@ public sealed class ReadAccessTests(DemoDatabase database)
     }
 
     [Fact]
-    public void ServerInfoGivesTheWarningEachTimeItIsAsked()
+    public void UseConnectionGivesTheWarningEachTimeItIsAsked()
     {
         var tools = database.CreateTools();
 
-        Assert.Contains(Warning, tools.ServerInfo());
-        Assert.Contains(Warning, tools.ServerInfo());
+        Assert.Contains(Warning, tools.UseConnection("1"));
+        Assert.Contains(Warning, tools.UseConnection("1"));
     }
 
     // The demo database documents one table and one of its columns.

@@ -322,8 +322,8 @@ L'inverse, en revanche, se vérifie. Un compte `sysadmin` peut lire toutes les d
 détient le droit `SELECT` sur toute la base aussi, que ce droit vienne du rôle `db_datareader`, du rôle
 `db_owner` ou d'un `grant`. Le serveur MCP détecte ces deux cas et les signale. Il le fait d'abord dans
 la console, quand vous testez la connexion avec `configure`. Il le redit une fois, dans le premier
-résultat que reçoit l'agent. Et l'outil `server_info` le répète chaque fois qu'on le lui demande. Quand
-le serveur MCP ne détecte rien, il ne dit rien. Ce silence n'est pas une garantie.
+résultat que l'agent reçoit de chaque base. Et l'outil `use_connection` le répète chaque fois qu'on
+l'interroge sur une connexion. Quand le serveur MCP ne détecte rien, il ne dit rien. Ce silence n'est pas une garantie.
 
 ### Ce que peut révéler le code de votre base
 
@@ -364,7 +364,7 @@ Le serveur MCP propose huit outils, et un neuvième quand vous fournissez un fic
 | `find_references` | Ce qui utilise un objet : les vues, procédures, fonctions et déclencheurs qui s'appuient sur lui, et les tables dont les clés étrangères pointent vers lui. Ou, dans l'autre sens, ce que cet objet utilise. |
 | `search_modules` | Les lignes du texte des vues, procédures, fonctions et déclencheurs qui contiennent un fragment, avec leurs numéros de ligne et, sur demande, quelques lignes autour. |
 | `find_columns` | Les tables et les vues qui ont une colonne d'un nom donné, avec le type de cette colonne. |
-| `use_connection` | Le choix de la base sur laquelle travailler, parmi les connexions que vous avez déclarées. |
+| `use_connection` | Les connexions que vous avez déclarées et, pour l'une d'elles, les bases que son login peut ouvrir. |
 | `server_info` | L'emplacement de l'exécutable, sa version, le fichier des connexions, et les commandes qui les gèrent. L'agent peut ainsi vous répondre si vous lui demandez comment supprimer une connexion. |
 | `read_conventions` | Seulement quand vous fournissez un fichier de conventions : les conventions d'écriture SQL de votre équipe, telles que vous les avez écrites. Voir *Les conventions de votre équipe*, plus bas. |
 
@@ -438,7 +438,7 @@ Pour la même raison, `describe_object` est l'outil qui fait connaître la struc
 une grosse table d'une base de production, il a renvoyé environ un sixième de ce que renvoyait
 `script_object`, en une seconde au lieu de quarante.
 
-Enfin, les définitions des neuf outils représentent environ 3 000 tokens. Un client qui charge ses
+Enfin, les définitions des neuf outils représentent environ 4 000 tokens. Un client qui charge ses
 outils d'avance les paie dans chaque conversation, même quand elle ne concerne aucune base. Un client
 qui charge ses outils à la demande ne les paie que lorsqu'une conversation les cherche.
 
@@ -577,8 +577,7 @@ contrôle qui suit tranche.
 
 La plupart des clients lisent leur configuration au démarrage. Relancez donc le vôtre après la
 déclaration, puis demandez à l'agent quelle version du serveur MCP tourne. Pour répondre, l'agent
-appelle l'outil `server_info`, qui rend le chemin de l'exécutable, sa version et la connexion
-sélectionnée. Si l'agent ne trouve pas cet outil, le client n'a pas chargé le serveur MCP.
+appelle l'outil `server_info`, qui rend le chemin de l'exécutable et sa version. Si l'agent ne trouve pas cet outil, le client n'a pas chargé le serveur MCP.
 
 Le serveur MCP refuse de démarrer quand il reçoit un argument qu'il ne connaît pas, comme une option
 mal orthographiée. Il en écrit la raison sur sa sortie d'erreur, que la plupart des clients conservent
@@ -587,9 +586,15 @@ dans un journal.
 Le serveur MCP n'ouvre aucun port réseau. Sa seule connexion est celle qu'il établit vers l'instance
 SQL Server.
 
-Si vous avez déclaré plusieurs connexions, aucune n'est choisie au démarrage. L'agent vous demande
-alors sur quelle base travailler, et il ne passe à une autre que si vous le lui demandez. Chaque
-résultat nomme la base dont il vient : une mauvaise cible se voit tout de suite.
+Si vous avez déclaré plusieurs connexions, l'agent en nomme une dans chacune de ses demandes : celle que
+vous avez demandée, par son libellé ou son numéro. Vous passez d'une base à une autre en le demandant, et
+une même conversation peut en comparer deux. Le serveur MCP ne retient aucun choix d'une demande à la
+suivante, car une application d'IA peut le partager entre plusieurs conversations. Une demande qui ne
+nomme aucune connexion est refusée, avec la liste de celles qui sont déclarées, et l'agent vous demande
+laquelle utiliser. Chaque résultat nomme la base dont il vient : une mauvaise cible se voit tout de
+suite.
+
+Si vous avez déclaré une seule connexion, et qu'elle nomme sa base, l'agent n'a rien à choisir.
 
 Quatre variables d'environnement configurent le serveur MCP :
 

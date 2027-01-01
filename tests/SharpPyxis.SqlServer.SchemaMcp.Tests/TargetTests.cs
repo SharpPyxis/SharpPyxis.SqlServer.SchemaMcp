@@ -40,7 +40,7 @@ public sealed class TargetTests(DemoDatabase database) : IDisposable
 
         Assert.Contains("1 = South (db.example / sales_south", Refusal(store, "Nort"));
         Assert.Contains("No connection '3'", Refusal(store, "3"));
-        Assert.Contains("It holds: nothing.", Refusal(new ConnectionStore(Path.Combine(_folder, "none.dat")), "North"));
+        Assert.Contains("Those declared: none.", Refusal(new ConnectionStore(Path.Combine(_folder, "none.dat")), "North"));
     }
 
     // Labels were free before this option: an existing file may hold the same one twice.
@@ -97,6 +97,11 @@ public sealed class TargetTests(DemoDatabase database) : IDisposable
             Assert.Contains("This server reads no data", tool.ProtocolTool.Description);
             Assert.DoesNotContain("another client", tool.ProtocolTool.Description);
             Assert.DoesNotContain("use_connection", tool.ProtocolTool.Description);
+
+            // An argument that names a target is then unknown, and refused by ArgumentCheck.
+            var schema = tool.ProtocolTool.InputSchema.GetRawText();
+            Assert.DoesNotContain("\"connection\"", schema);
+            Assert.DoesNotContain("\"database\"", schema);
         });
     }
 
