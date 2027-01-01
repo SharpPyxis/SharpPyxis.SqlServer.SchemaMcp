@@ -228,7 +228,7 @@ internal static class Configurator
             Console.WriteLine("ok.");
 
             // Said here first: the person choosing the login is reading, and this is where it is chosen.
-            if (DataAccess.Check(connection, databaseLevel: entry.Database is not null) is { } reason)
+            if (DataAccess.Check(connection, databaseLevel: entry.Database is not null).Reason is { } reason)
                 Console.WriteLine($"  Warning: {DataAccess.Warning(reason)}");
 
             return true;

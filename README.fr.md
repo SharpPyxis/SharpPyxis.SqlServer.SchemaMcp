@@ -322,8 +322,9 @@ L'inverse, en revanche, se vérifie. Un compte `sysadmin` peut lire toutes les d
 détient le droit `SELECT` sur toute la base aussi, que ce droit vienne du rôle `db_datareader`, du rôle
 `db_owner` ou d'un `grant`. Le serveur MCP détecte ces deux cas et les signale. Il le fait d'abord dans
 la console, quand vous testez la connexion avec `configure`. Il le redit une fois, dans le premier
-résultat que l'agent reçoit de chaque base. Et l'outil `list_connections` le répète chaque fois qu'on
-l'interroge sur une connexion. Quand le serveur MCP ne détecte rien, il ne dit rien. Ce silence n'est pas une garantie.
+résultat que l'agent reçoit de chaque base. Quand il ne détecte rien, il n'y dit rien. Interrogé sur une
+base, l'outil `list_connections` répond toujours : le login peut lire les données, rien ne montre qu'il le
+peut, ou la vérification n'a pas pu se faire. Que rien ne le montre n'est pas une garantie.
 
 ### Ce que peut révéler le code de votre base
 

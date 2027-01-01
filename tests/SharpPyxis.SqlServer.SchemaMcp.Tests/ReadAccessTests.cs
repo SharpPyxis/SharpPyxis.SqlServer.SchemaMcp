@@ -30,6 +30,28 @@ public sealed class ReadAccessTests(DemoDatabase database)
         Assert.Contains(Warning, tools.ListConnections("1"));
     }
 
+    // A silence would read as a clean answer and as a missing one alike.
+    [Fact]
+    public void ListConnectionsAlwaysSaysWhatIsKnownOfTheRights()
+    {
+        var folder = Directory.CreateTempSubdirectory("SchemaMcp.Tests").FullName;
+        try
+        {
+            var store = new ConnectionStore(Path.Combine(folder, "connections.dat"));
+            store.Add(database.Entry with { Label = "Gone", Database = "no_such_database" });
+            var unreachable = new SchemaTools(
+                new SchemaSettings(SchemaSettings.DefaultMaxResults, store.FilePath, null, Path.Combine(folder, "none.md")), store);
+
+            Assert.Contains("\nRights: " + Warning, database.CreateTools().ListConnections("1"));
+            Assert.Contains("\nRights: not checked, the connection or the query failed.", unreachable.ListConnections("Gone"));
+            Assert.StartsWith("nothing shows that the login can read the data", DataAccess.Describe(new LoginRights(Checked: true, Reason: null)));
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
     // The demo database documents one table and one of its columns.
     [Fact]
     public async Task TheFirstResultSaysTheServerReadsNoDataAndCountsTheDescriptions()

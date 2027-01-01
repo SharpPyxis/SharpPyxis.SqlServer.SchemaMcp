@@ -50,7 +50,7 @@ internal sealed partial class SchemaTools(SchemaSettings settings, ConnectionSto
         "This server reads no data: to check an assumption on the data, give the user a query to run.";
 
     /// <summary>The warning when the login of a limited server can certainly read the data; null otherwise.</summary>
-    public string? ReadAccessWarning => _limited?.ReadAccessWarning;
+    public string? ReadAccessWarning => _limited?.Rights.Reason is { } reason ? DataAccess.Warning(reason) : null;
 
     // The object types the server exposes, as sys.objects spells them. The CLR ones follow their T-SQL
     // counterparts, then the aggregate, which exists in CLR only.
@@ -259,7 +259,7 @@ internal sealed partial class SchemaTools(SchemaSettings settings, ConnectionSto
             return "Available connections:" + Environment.NewLine
                  + string.Join(Environment.NewLine, all.Select(entry => $"{entry.Id}\t{entry.Describe()}"));
 
-        return TryResolve(connection, database, out var target, out var unresolved) ? target.Introduce() : unresolved;
+        return TryResolve(connection, database, out var target, out var unresolved) ? target.Introduce(asked: true) : unresolved;
     }
 
     // By default every login may read the names of all databases (VIEW ANY DATABASE is granted to
@@ -338,7 +338,7 @@ internal sealed partial class SchemaTools(SchemaSettings settings, ConnectionSto
     public string TargetInfo() => $"""
         Version: {Version}
         Target: {_limited!.Describe()}
-        Rights: {ReadAccessWarning ?? "nothing shows that the login can read the data of the database."}
+        Rights: {DataAccess.Describe(_limited.Rights)}
         Rows returned by a listing, at most: {settings.MaxResults}
         Conventions of the team: {(File.Exists(settings.ConventionsPath) ? "offered by read_conventions" : "none")}
         """.Replace("\r\n", "\n");
@@ -1715,7 +1715,7 @@ internal sealed partial class SchemaTools(SchemaSettings settings, ConnectionSto
     {
         // Checked on first use, so that the target of a limited server never holds the handshake on a
         // round trip to the instance.
-        private Lazy<string?>? _readAccess;
+        private LoginRights? _rights;
 
         private Lazy<string?>? _descriptions;
 
@@ -1723,11 +1723,22 @@ internal sealed partial class SchemaTools(SchemaSettings settings, ConnectionSto
 
         public string ConnectionString => Entry.BuildConnectionString(Database);
 
-        /// <summary>The warning when this login can certainly read the data; null otherwise.</summary>
-        public string? ReadAccessWarning =>
-            (_readAccess ??= new(() => DataAccess.Check(ConnectionString, databaseLevel: true))).Value is { } reason
-                ? DataAccess.Warning(reason)
-                : null;
+        /// <summary>What is known of the rights of this login.</summary>
+        // Kept once known only: a check that failed is made again, instead of passing for a clean answer.
+        public LoginRights Rights
+        {
+            get
+            {
+                if (_rights is { } known)
+                    return known;
+
+                var rights = DataAccess.Check(ConnectionString, databaseLevel: true);
+                if (rights.Checked)
+                    _rights = rights;
+
+                return rights;
+            }
+        }
 
         /// <summary>
         /// How many objects and columns carry an MS_Description: without it, an agent does not know whether
@@ -1779,16 +1790,22 @@ internal sealed partial class SchemaTools(SchemaSettings settings, ConnectionSto
         // per line buys a reader nothing and is paid for in tokens on every result.
         public string Stamp(string body)
         {
-            var heading = Announces && Interlocked.Exchange(ref _announced, 1) == 0 ? Introduce() : $"[{Describe()}]";
+            var heading = Announces && Interlocked.Exchange(ref _announced, 1) == 0 ? Introduce(asked: false) : $"[{Describe()}]";
             return $"{heading}\n{body}".Replace("\r\n", "\n");
         }
 
-        /// <summary>The target and what holds for the whole of it, each time it is asked.</summary>
-        public string Introduce()
+        /// <summary>
+        /// The target and what holds for the whole of it. When <paramref name="asked"/>, it always says what
+        /// is known of the rights; at the head of a result nobody asked them for, only what deserves a warning.
+        /// </summary>
+        public string Introduce(bool asked)
         {
             var text = new StringBuilder($"[{Describe()}]");
-            if (ReadAccessWarning is { } warning)
-                text.Append('\n').Append(warning);
+            var rights = Rights;
+            if (asked)
+                text.Append("\nRights: ").Append(DataAccess.Describe(rights));
+            else if (rights.Reason is { } reason)
+                text.Append('\n').Append(DataAccess.Warning(reason));
 
             text.Append('\n').Append(NoDataNote);
 

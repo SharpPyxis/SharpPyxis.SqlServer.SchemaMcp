@@ -308,8 +308,9 @@ The opposite, however, can be checked. A `sysadmin` account can read all the dat
 that holds the `SELECT` right on the whole database, whether it comes from the role `db_datareader`, the
 role `db_owner` or a `grant`. The MCP server detects these two cases and reports them. It does so first
 in the console, when you test the connection with `configure`. It says it again once, in the first
-result the agent receives from each database. And the `list_connections` tool repeats it every time it is
-asked about a connection. When the MCP server detects nothing, it says nothing. That silence is not a guarantee.
+result the agent receives from each database. When it detects nothing, it says nothing there. Asked about
+a database, the `list_connections` tool always answers: the login can read the data, nothing shows that it
+can, or the check could not be made. That nothing shows it is not a guarantee.
 
 ### What the code of your database can reveal
 

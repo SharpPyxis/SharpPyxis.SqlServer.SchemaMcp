@@ -9,10 +9,10 @@ namespace SharpPyxis.SqlServer.SchemaMcp;
 internal static class DataAccess
 {
     /// <summary>
-    /// Returns why the login behind <paramref name="connectionString"/> can read the data, or null when
-    /// nothing says it can — which is not a guarantee that it cannot.
+    /// Tells whether the login behind <paramref name="connectionString"/> can certainly read the data, and
+    /// why, or that the check could not run. Finding nothing is not a guarantee that it cannot.
     /// </summary>
-    public static string? Check(string connectionString, bool databaseLevel)
+    public static LoginRights Check(string connectionString, bool databaseLevel)
     {
         try
         {
@@ -22,13 +22,13 @@ internal static class DataAccess
         }
         catch (SqlException)
         {
-            // The tool that needs this connection will report why it cannot open. Silence claims nothing.
-            return null;
+            // The tool that needs this connection will report why it cannot open.
+            return LoginRights.Unknown;
         }
     }
 
     /// <summary>Same check, on a connection already open.</summary>
-    public static string? Check(SqlConnection connection, bool databaseLevel)
+    public static LoginRights Check(SqlConnection connection, bool databaseLevel)
     {
         try
         {
@@ -40,20 +40,41 @@ internal static class DataAccess
             reader.Read();
 
             if (!reader.IsDBNull(0) && reader.GetInt32(0) == 1)
-                return "sysadmin";
+                return new(Checked: true, "sysadmin");
 
-            return databaseLevel && !reader.IsDBNull(1) && reader.GetInt32(1) == 1
+            return new(Checked: true, databaseLevel && !reader.IsDBNull(1) && reader.GetInt32(1) == 1
                 ? "SELECT on the database"
-                : null;
+                : null);
         }
         catch (SqlException)
         {
-            return null;
+            return LoginRights.Unknown;
         }
     }
+
+    /// <summary>
+    /// The answer to whoever asks for the rights: it always says something, since a silence reads as a
+    /// clean answer and as a missing one alike.
+    /// </summary>
+    public static string Describe(LoginRights rights) => rights switch
+    {
+        { Reason: { } reason } => Warning(reason),
+        { Checked: true } => "nothing shows that the login can read the data of the database. Rights granted on a "
+                           + "schema or a table are not checked.",
+        _ => "not checked, the connection or the query failed. This says nothing of whether the login can read the data.",
+    };
 
     /// <summary>What the person choosing the login, and the model, are told.</summary>
     public static string Warning(string reason) =>
         $"This login can read the data of the database ({reason}): only the code of this server keeps an "
         + "agent to its structure. A login limited to VIEW DEFINITION makes that guarantee independent of the server.";
+}
+
+/// <summary>
+/// What the check of a login found: <paramref name="Reason"/> when it can read the data, and whether the
+/// check could run at all, so that a failure never reads as a clean answer.
+/// </summary>
+internal sealed record LoginRights(bool Checked, string? Reason)
+{
+    public static readonly LoginRights Unknown = new(Checked: false, Reason: null);
 }

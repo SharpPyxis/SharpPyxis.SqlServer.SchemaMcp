@@ -129,4 +129,12 @@ public sealed class TargetTests(DemoDatabase database) : IDisposable
         Assert.DoesNotContain(Path.GetTempPath(), result);
         Assert.DoesNotContain(".exe", result);
     }
+
+    [Fact]
+    public void ServerInfoSaysWhenTheRightsCouldNotBeChecked()
+    {
+        var unreachable = database.CreateTools(target: database.Entry with { Database = "no_such_database" });
+
+        Assert.Contains("Rights: not checked, the connection or the query failed.", unreachable.TargetInfo());
+    }
 }
